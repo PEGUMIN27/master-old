@@ -80,6 +80,28 @@
       user-select: none;
     }
 
+    /* 画像生成中のシマー（スケルトンローディング）アニメーション */
+    @keyframes shimmerSweep {
+      0% {
+        transform: translateX(-100%);
+      }
+      100% {
+        transform: translateX(100%);
+      }
+    }
+    .shimmer-overlay::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(251, 191, 36, 0.14) 50%,
+        transparent 100%
+      );
+      animation: shimmerSweep 1.8s infinite ease-in-out;
+    }
+
     /* スクロールバー調整 */
     ::-webkit-scrollbar {
       width: 6px;
@@ -107,7 +129,7 @@
   <!-- ヘッダー -->
   <header class="sticky top-0 z-30 backdrop-blur-md bg-white/90 dark:bg-slate-950/90 border-b border-slate-200/80 dark:border-slate-800/80 transition-colors">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 sm:py-4">
-      <!-- 1行目: タイトル（見切れ防止）とテーマ切替ボタン -->
+      <!-- 1行目: タイトルとテーマ切替ボタン -->
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 flex-1">
           <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center text-white shadow-sm shrink-0">
@@ -156,7 +178,7 @@
           </div>
         </div>
 
-        <!-- 3行目（操作ボタン群：ランダムクイズを改行配置） -->
+        <!-- 3行目（操作ボタン群） -->
         <div class="flex flex-wrap items-center gap-2">
           <button
             id="btn-random-quiz"
@@ -204,7 +226,7 @@
     role="dialog"
     aria-modal="true"
   >
-    <div class="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+    <div class="relative w-full max-w-2xl max-h-[92vh] flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
       <!-- モーダルヘッダー -->
       <div class="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/95 shrink-0">
         <div class="flex items-center gap-2 min-w-0 flex-1">
@@ -243,7 +265,7 @@
       </div>
 
       <!-- モーダル本体 -->
-      <div class="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1">
+      <div id="modal-scroll-container" class="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1">
         <!-- 聖句本文 & 虫食い練習 -->
         <section class="rounded-2xl p-4 sm:p-5 bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -273,6 +295,59 @@
           <p id="cloze-hint" class="hidden mt-2.5 text-xs text-slate-500 dark:text-slate-400">
             ※ 空欄をタップすると答えが表示されます（もう一度タップで隠せます）
           </p>
+        </section>
+
+        <!-- 聖句イメージ画像セクション（全25聖句統一のワイドパノラマ 21:9 フレーム） -->
+        <section aria-label="聖句のイメージビジュアル" class="relative w-full aspect-[21/9] rounded-2xl overflow-hidden bg-gradient-to-br from-amber-100/70 via-slate-100 to-amber-50/70 dark:from-slate-800/90 dark:via-slate-900 dark:to-amber-950/30 border border-amber-300/50 dark:border-amber-500/25 shadow-md">
+          <!-- ローディング状態（シマーアニメーション） -->
+          <div id="image-loading-state" class="shimmer-overlay absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-4 text-center z-10">
+            <div class="flex items-center gap-2 text-amber-700 dark:text-amber-300">
+              <svg class="w-4 h-4 animate-spin shrink-0" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+              <span class="text-xs sm:text-sm font-medium tracking-wide">聖句のイメージを生成中...</span>
+            </div>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400">末日聖徒の信仰と光の情景を描画しています</span>
+          </div>
+
+          <!-- エラー状態（フォールバック再試行UI） -->
+          <div id="image-error-state" class="hidden absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center z-10 bg-slate-100/90 dark:bg-slate-900/90">
+            <p class="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300">
+              イメージ画像の生成中に通信エラーが発生しました
+            </p>
+            <button
+              id="btn-retry-image"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-sm transition-colors"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+              </svg>
+              <span>再試行する</span>
+            </button>
+          </div>
+
+          <!-- 生成画像表示（全ページ同一の 21:9 フレーム・object-cover で統一） -->
+          <img
+            id="modal-scripture-image"
+            src=""
+            alt="聖句のイメージ画像"
+            class="w-full h-full object-cover object-center opacity-0 transition-opacity duration-700 ease-out"
+          />
+
+          <!-- 右上の小さな再生成ボタン -->
+          <button
+            id="btn-regenerate-image"
+            type="button"
+            title="別のイメージを生成"
+            class="hidden absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-950/60 hover:bg-slate-950/80 text-white/95 backdrop-blur-md border border-white/20 shadow-sm transition-all"
+          >
+            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+            </svg>
+            <span>再生成</span>
+          </button>
         </section>
 
         <!-- 深く考えるための質問 -->
@@ -442,6 +517,10 @@
   </div>
 
   <script>
+    // 末日聖徒イエス・キリスト教会の教義・美学（温かいゴールデンアワーの光、柔らかな光線、写実的な油彩〜シネマティック絵画調、十字架・偶像なし）に基づく共通スタイル定義
+    const LDS_ART_STYLE_BASE =
+      "Wide panoramic 21:9 cinematic fine-art oil painting illustration in the reverent, luminous, realistic style of Latter-day Saint sacred art. Bathed in warm, divine golden hour sunlight with soft heavenly rays breaking through sunlit clouds, uplifting atmosphere, rich natural colors, serene and hopeful expressions, no crosses, no text, no watermarks, high detail.";
+
     const SCRIPTURES = [
       {
         id: 1,
@@ -449,6 +528,7 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/pgp/moses/1.39?lang=jpn#p39",
         text: "見よ，人の不死不滅と永遠の命をもたらすこと，これがわたしの業であり，わたしの栄光である。",
         clozeWords: ["不死不滅", "永遠の命", "業", "栄光"],
+        imagePrompt: `Jesus Christ in flowing white robes gently reaching out his hand in love toward diverse families and children on a sunlit hillside, with a radiant white Latter-day Saint temple gleaming in a peaceful valley below and snow-capped mountains in the distance, symbolizing immortality and eternal life. ${LDS_ART_STYLE_BASE}`,
         question: "天の御父の「業と栄光」が私たちの不死不滅と永遠の命をもたらすことであると知るとき、日々の選択や試練に対する見方はどのように変わりますか？",
         trivia: "「不死不滅」はイエス・キリストの贖いによってすべての人に無条件で与えられる復活を指し、「永遠の命」は神のようになり、神とともに家族として住む最高の祝福を指します。"
       },
@@ -458,6 +538,7 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/pgp/moses/7.18?lang=jpn#p18",
         text: "そして，主は御自分の民をシオンと呼ばれた。彼らが心を一つにし，思いを一つにして，義のうちに生活し，彼らの中に貧しい者がいなかったからである。",
         clozeWords: ["シオン", "心を一つ", "思いを一つ", "義", "貧しい者"],
+        imagePrompt: `A peaceful, harmonious ancient city of Zion nestled in a lush green valley bathed in heavenly golden light, where righteous people of all ages warmly share bread, care for one another, and walk together in unity and love beneath radiant sunbeams. ${LDS_ART_STYLE_BASE}`,
         question: "あなたの家庭やワード・支部、あるいは友人関係の中で「心を一つにし、思いを一つにする」ために、今日できる小さな行動は何でしょうか？",
         trivia: "預言者エノクが築いたシオンの町は、霊的・物質的な一致の模範です。末日におけるシオンの建設も、同じように「心の純粋さ」と「愛による一致」を土台としています。"
       },
@@ -467,6 +548,7 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/pgp/abr/3.22-23?lang=jpn#p22",
         text: "22 さて，主はわたしアブラハムに，この世が存在する前に組織された英知を示された。これらの英知の中には，高潔で偉大な者が多くいた。\n23 そして，神はこれらの魂が善であるのをご覧になって，彼らの真ん中に立ち，『わたしはこれらの者をわたしの支配者にしよう』と言われた。神は多くの霊の真ん中に立っておられたが，彼らが善であるのをご覧になったのである。そして，神はわたしに，『アブラハムよ，あなたは彼らのうちの一人である。あなたは生まれる前に選ばれたのである』と言われた。",
         clozeWords: ["英知", "高潔で偉大", "支配者", "生まれる前"],
+        imagePrompt: `The ancient prophet Abraham standing on a quiet desert hill under a vast, breathtaking starry night sky glowing with cosmic golden-blue light and nebulae, envisioning noble and great spirit children of God in the premortal realm filled with divine purpose. ${LDS_ART_STYLE_BASE}`,
         question: "あなたがこの地上に生まれる前に、すでに神から愛され、特別な使命のために予任されていたことを思い出すと、どのような勇気が湧いてきますか？",
         trivia: "前世での「予任」は、特定の行動を強制する予定説ではなく、私たちがこの世で多くの人々に祝福をもたらす機会と責任を与えられていることを示す教義です。"
       },
@@ -476,6 +558,7 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/gen/1.26-27?lang=jpn#p26",
         text: "26 神はまた言われた，「われわれのかたちに，われわれにかたどって人を造り，これに海の魚と，空の鳥と，家畜と，地のすべての獣と，地のすべての這うものとを治めさせよう」。\n27 神は自分のかたちに人を創造された。すなわち，神のかたちに創造し，男と女とに創造された。",
         clozeWords: ["かたち", "創造", "男と女"],
+        imagePrompt: `The newly created Garden of Eden in breathtaking beauty at dawn, crystal rivers, lush trees, peaceful animals, and golden rays of heavenly light illuminating Adam and Eve standing reverently together as children created in the image of God. ${LDS_ART_STYLE_BASE}`,
         question: "自分自身や周りのすべての人が「神のかたち」に創造された神の子供であるという真理は、他者への接し方にどのような影響を与えますか？",
         trivia: "「われわれのかたちに」という複数形の表現は、天の御父と御子イエス・キリストがともに創造の業に携わられたこと、そして私たちが文字通り神の霊の子供であることを示しています。"
       },
@@ -485,6 +568,7 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/gen/2.24?lang=jpn#p24",
         text: "それゆえ，人はその父と母を離れて，妻と結び合い，一体となるのである。",
         clozeWords: ["父と母", "結び合い", "一体"],
+        imagePrompt: `A joyful, loving husband and wife dressed in modest white attire walking hand in hand along a serene, flower-lined path outside a sunlit white Latter-day Saint temple, surrounded by warm golden hour sunlight symbolizing eternal marriage and unity. ${LDS_ART_STYLE_BASE}`,
         question: "結婚において夫婦が「一体となる」ためには、どのような努力やキリストのような特質が大切だと思いますか？",
         trivia: "神殿における日の栄えの結婚の聖約は、この聖句の教えを永遠の視点へと広げ、夫婦と家族の結びつきが死を超えて続くことを約束しています。"
       },
@@ -494,6 +578,8 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/gen/39.9?lang=jpn#p9",
         text: "この家にはわたしよりも大きい者はありません。また主人はあなた以外には，なに一つわたしに禁じていません。あなたは主人の妻だからです。どうしてわたしはこの大きな悪を行って，神に罪を犯すことができましょうか」。",
         clozeWords: ["大きな悪", "神に罪を犯す"],
+        imagePosition: "center 22%",
+        imagePrompt: `Wide panoramic 21:9 cinematic sacred painting inside a grand, sunlit ancient Egyptian palace hall with hieroglyph-carved stone columns and warm golden sunlight streaming across the marble floor. On the left, young Joseph of Egypt wearing a white linen tunic with an ornate blue and gold Egyptian collar and sash stands firmly with resolute, noble integrity, raising his open hand forward to decisively refuse temptation while looking away. On the right, Potiphar's wife in a draped cream and gold Egyptian gown leans forward reaching out toward him in vain. Reverent, realistic Latter-day Saint sacred art style, warm golden light, no text, no watermarks.`,
         question: "誰も見ていない状況でも誘惑を退けるために、ヨセフのように「神との関係」を第一に考えるにはどうすればよいでしょうか？",
         trivia: "エジプトのヨセフは、誘惑の場で議論して長居するのではなく「外へ逃げ去った」（創世39：12）ことで、純潔の律法を守る模範を示しました。"
       },
@@ -503,6 +589,7 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/ex/19.5-6?lang=jpn#p5",
         text: "5 それゆえ，もしあなたがたが，まことにわたしの声に聞き従い，わたしの契約を守るならば，あなたがたはすべての民にまさって，わたしの宝となるであろう。全地はわたしの所有だからである。\n6 あなたがたはわたしに対して祭司の国となり，聖なる国民となるであろう』。これがあなたのイスラエルの人々に語るべき言葉である」。",
         clozeWords: ["契約", "わたしの宝", "祭司の国", "聖なる国民"],
+        imagePrompt: `Moses standing on the rocky slopes of Mount Sinai overlooking the gathered families of Israel in the sunlit valley below, as glorious golden beams of heavenly light descend from the clouds, symbolizing a covenant people and a holy nation. ${LDS_ART_STYLE_BASE}`,
         question: "神と交わした聖約（バプテスマや神殿の聖約）を守るとき、私たちが神にとって「宝」となるのはなぜでしょうか？",
         trivia: "ヘブル語の「宝（セグッラー）」は、王が個人的に大切に保管する特別な財産を意味し、聖約の民に対する主の深い愛と保護を表しています。"
       },
@@ -512,6 +599,7 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/ex/20.3-17?lang=jpn#p3",
         text: "3 あなたはわたしのほかに，なにものをも神としてはならない。\n4 あなたは自分のために，刻んだ像を造ってはならない。……\n7 あなたは，あなたの神，主の名を，みだりに唱えてはならない。……\n8 安息日を覚えて，これを聖とせよ。……\n12 あなたの父と母を敬え。……\n13 あなたは殺してはならない。\n14 あなたは姦淫してはならない。\n15 あなたは盗んではならない。\n16 あなたは隣人について，偽証してはならない。\n17 あなたは隣人の家をむさぼってはならない。……",
         clozeWords: ["神", "刻んだ像", "安息日", "父と母", "殺して", "姦淫", "盗んで", "偽証", "むさぼって"],
+        imagePrompt: `The prophet Moses descending Mount Sinai carrying two stone tablets of the Ten Commandments, surrounded by awe-inspiring golden rays of light breaking through majestic mountain clouds, radiating divine law, peace, and order. ${LDS_ART_STYLE_BASE}`,
         question: "十戒は私たちの自由を制限するものではなく、真の自由と幸福へ導く安全柵のようなものです。十戒の中で今特に意識して守りたい戒めはどれですか？",
         trivia: "十戒の最初の4つは「神を愛すること」、残りの6つは「隣人を愛すること」に焦点を当てており、救い主が教えられた二つの大いなる戒めと完全に一致しています。"
       },
@@ -521,6 +609,8 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/josh/24.15?lang=jpn#p15",
         text: "もし主に仕えることがあなたがたの気にいらないならば，あなたがたの先祖が川向こうで仕えた神々でも，またはあなたがたが今住んでいる地のアモリびとの神々でも，あなたがたが仕える者をきょう選びなさい。ただし，わたしとわたしの家とは主に仕えます」。",
         clozeWords: ["きょう選びなさい", "わたしとわたしの家", "主に仕えます"],
+        imagePosition: "center 32%",
+        imagePrompt: `Wide panoramic 21:9 cinematic sacred painting of the prophet Joshua standing in ancient striped robes before a large crowd of gathered Israelites at Shechem, presenting a clear choice. On the left side behind a burning stone altar, dark smoke rises around stone statues and a golden calf idol; on the right side, brilliant golden sunbeams burst through clouds over peaceful rolling hills. Joshua extends his open right hand toward the radiant light of the Lord as he calls the people to choose whom they will serve today. Reverent, realistic Latter-day Saint sacred art style, no text, no watermarks.`,
         question: "世の中の価値観が変化する中で、「今日」主に仕えることを選ぶために、あなたはどのような決意をしていますか？",
         trivia: "この言葉は、ヨシュアが長い生涯の終わりにイスラエルの民をシェケムに集め、選択の自由を行使して主への忠誠を新たにするよう招いた歴史的な演説のハイライトです。"
       },
@@ -530,6 +620,7 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/1-sam/16.7?lang=jpn#p7",
         text: "しかし主はサムエルに言われた，「その容貌と身のたけを見てはならない。わたしはすでにその人を捨てた。主の見る所は人とは異なる。人は外貌を見るが，主は心を見る」。",
         clozeWords: ["容貌", "人とは異なる", "外貌", "心を見る"],
+        imagePrompt: `The aged prophet Samuel gently placing his hand on the shoulder of young shepherd David in the hills of Bethlehem, surrounded by peaceful sheep and warm golden hour sunlight illuminating David's pure and faithful heart. ${LDS_ART_STYLE_BASE}`,
         question: "人の外見や肩書きではなく「心を見る」主の視点を身につけることで、自分自身や周りの人々への見方はどのように優しく変わりますか？",
         trivia: "預言者サムエルが新しい王を選ぶためにエッサイの息子たちを見たとき、長男エリアブの立派な外見に目を奪われましたが、主は羊飼いの末っ子ダビデの忠実な心をご覧になりました。"
       },
@@ -539,6 +630,7 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/ps/24.3-4?lang=jpn#p3",
         text: "3 だれが主の山に登りうるか。だれがその聖所に立ちうるか。\n4 手が清く，心のいさぎよい者，そのたましいがむなしい事に望みをかけず，偽って誓わない者こそ，その人である。",
         clozeWords: ["主の山", "聖所", "手が清く", "心のいさぎよい"],
+        imagePrompt: `A majestic white Latter-day Saint temple standing peacefully upon an elevated mountain hill, illuminated by brilliant golden sunlight piercing through morning clouds, with serene pathways leading upward toward the house of the Lord. ${LDS_ART_STYLE_BASE}`,
         question: "神殿（「主の山」）にふさわしく参入するために、「手が清く、心のいさぎよい者」となるには日々の生活で何が大切でしょうか？",
         trivia: "「手が清い」ことは外側の行いの純潔さを、「心が潔い」ことは内側の動機や思いの純粋さを表しており、神殿推薦状の面接の原則とも深く結びついています。"
       },
@@ -548,6 +640,7 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/ps/119.105?lang=jpn#p105",
         text: "あなたのみ言葉はわが足のともしび，わが道の光です。",
         clozeWords: ["み言葉", "足のともしび", "道の光"],
+        imagePrompt: `A peaceful winding path through a twilight forest and meadow gently illuminated by a warm, glowing golden lantern and soft heavenly light guiding a traveler's footsteps forward in peace and safety. ${LDS_ART_STYLE_BASE}`,
         question: "先が見えず不安なとき、聖文や預言者の言葉があなたの「足のともしび」となって次の一歩を照らしてくれた経験はありますか？",
         trivia: "古代の小さなオイルランプは、何キロも先ではなく、歩く人の「すぐ足元」を照らしました。主の言葉も、一歩ずつ信仰をもって進むときに必要な光を絶えず与えてくれます。"
       },
@@ -557,6 +650,7 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/ps/127.3?lang=jpn#p3",
         text: "見よ，子供たちは神から賜わった嗣業であり，胎の実は報いの賜物である。",
         clozeWords: ["子供たち", "嗣業", "報いの賜物"],
+        imagePrompt: `Joyful parents embracing and walking with their smiling young children in a sunlit meadow filled with white lilies and wildflowers, bathed in warm golden afternoon light reflecting God's precious gift of family. ${LDS_ART_STYLE_BASE}`,
         question: "家庭において子供たちを「神からの大切な預かりもの（嗣業）」として愛し育むことは、神の計画においてどのような意味がありますか？",
         trivia: "「家族—世界への宣言」でも、子供たちには結婚の絆の中で生まれ、愛と義をもって育てられる神聖な権利があることが強調されています。"
       },
@@ -566,6 +660,7 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/prov/3.5-6?lang=jpn#p5",
         text: "5 心をつくして主に信頼せよ，自分の知識にたよってはならない。\n6 すべての道で主を認めよ，そうすれば，主はあなたの道をまっすぐにされる。",
         clozeWords: ["心をつくして", "信頼せよ", "自分の知識", "道をまっすぐに"],
+        imagePrompt: `A young person standing peacefully on a scenic overlook gazing toward a straight, sunlit valley road stretching toward bright golden clouds on the horizon, feeling calm assurance and trust in the Lord's guidance. ${LDS_ART_STYLE_BASE}`,
         question: "自分の理解だけでは答えが見つからない問題に直面したとき、どのようにして「心をつくして主に信頼」することができますか？",
         trivia: "トーマス・S・モンソン大管長をはじめ、多くの現代の預言者たちが人生の指針として愛し、頻繁に引用してきた聖句の一つです。"
       },
@@ -575,6 +670,8 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/isa/1.18?lang=jpn#p18",
         text: "主は言われる，「さあ，われわれは互に論じよう。たといあなたがたの罪は緋のようであっても，雪のように白くなるのだ。紅のように赤くても，羊の毛のようになるのだ。",
         clozeWords: ["互に論じよう", "緋", "雪のように白く", "羊の毛"],
+        imagePosition: "center 38%",
+        imagePrompt: `Wide panoramic 21:9 sunlit rustic outdoor scene beside an ancient stone wall and green hills: a deep crimson-red woven tunic and a pure, radiant snow-white tunic hang side by side on a natural rope clothesline fastened with wooden pegs, bathed in warm golden morning light. In the foreground on a stone ledge sit a wooden washtub filled with red dye water, a woven basket of fluffy white wool, and a gentle white lamb resting peacefully beside the white garment, symbolizing sins washed as white as snow and wool through Christ's Atonement. Realistic sacred fine-art style, no text, no watermarks.`,
         question: "イエス・キリストの贖いを通して私たちの罪が「雪のように白くなる」という約束は、悔い改めに対してどのような希望を与えてくれますか？",
         trivia: "古代の緋色の染料は布の繊維の奥まで深く染み込み、当時の技術では決して洗い落とせませんでした。それをも白くできるのは、救い主の無限の贖いの力だけです。"
       },
@@ -584,6 +681,8 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/isa/5.20?lang=jpn#p20",
         text: "わざわいなるかな，彼らは悪を善と呼び，善を悪と呼び，暗きを光とし，光を暗きとし，苦きを甘しとし，甘きを苦しとする。",
         clozeWords: ["悪を善と呼び", "善を悪と呼び", "暗きを光", "光を暗き"],
+        imagePosition: "center 35%",
+        imagePrompt: `Wide panoramic 21:9 dramatic cinematic biblical illustration in an ancient marketplace street: on the shaded left side against a stone wall, a humble, compassionate man in simple robes quietly gives water to a poor elderly man—a genuine act of goodness left in the shadows. In the center foreground, a man turns his back on the humble good deed and gazes with a dazzled smile toward the right side, where a proud, wealthy figure in ornate purple and gold robes walks beneath a ceremonial parasol surrounded by dazzling, deceptive golden rays of worldly glamour and praise (calling evil good and darkness light). Realistic fine-art style, no text, no watermarks.`,
         question: "善と悪の基準が曖昧になりやすい現代社会において、何が真実で善いことかを正確に見分けるための「羅針盤」は何でしょうか？",
         trivia: "イザヤは紀元前8世紀にこの警告を発しましたが、現代の使徒たちも、世の流行や意見ではなく「神の真理の基準」にしっかりと立つよう繰り返し教えています。"
       },
@@ -593,6 +692,7 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/isa/29.13-14?lang=jpn#p13",
         text: "13 主は言われた，「この民は口をもってわたしに近づき，くちびるをもってわたしを敬うけれども，その心はわたしから遠く離れ，彼らがわたしをかしこみ恐れるのは，ただ人間のいましめを教え込まれたためである。\n14 それゆえ，見よ，わたしは再びこの民に驚くべき業を行う。すなわち驚くべき不思議な業を行う。……",
         clozeWords: ["口をもって", "心はわたしから遠く", "人間のいましめ", "驚くべき不思議な業"],
+        imagePrompt: `Golden heavenly light streaming through a peaceful grove of trees in early spring, illuminating open sacred scriptures resting on a stone beside a serene white Latter-day Saint temple in the distance, symbolizing the Restoration and a marvelous work and a wonder. ${LDS_ART_STYLE_BASE}`,
         question: "形式的な礼拝ではなく「心から」主に近づくために、日々の祈りや聖餐の時間にどのような意識を持ちたいですか？",
         trivia: "14節の「驚くべき不思議な業」は、ジョセフ・スミスを通じた福音の回復とモルモン書の出現を指す預言として成就しました。"
       },
@@ -602,6 +702,7 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/isa/53.3-5?lang=jpn#p3",
         text: "3 彼は侮られて人に捨てられ，悲しみの人で，病を知っていた。また顔をおおって忌みきらわれる者のように，彼は侮られ，われわれも彼を尊ばなかった。\n4 まことに彼はわれわれの病を負い，われわれの悲しみをになった。……\n5 しかし彼はわれわれのとがのために傷つけられ，われわれの不義のために砕かれたのだ。彼はみずから懲らしめをうけて，われわれに平安を与え，その打たれた傷によって，われわれはいやされたのだ。",
         clozeWords: ["悲しみの人", "病を負い", "悲しみをになった", "平安を与え", "いやされた"],
+        imagePrompt: `Jesus Christ in serene white robes kneeling in prayer beneath ancient olive trees in the quiet Garden of Gethsemane, bathed in gentle, comforting golden-blue moonlight and heavenly grace, symbolizing His infinite Atonement, healing, and peace. ${LDS_ART_STYLE_BASE}`,
         question: "救い主があなたの罪だけでなく「病や悲しみ」までも負ってくださったと知ることで、苦しみの中でどのように慰めを感じられますか？",
         trivia: "イザヤ書53章は、イエス・キリストの誕生の約700年前に書かれたにもかかわらず、ゲツセマネと十字架における贖いの苦しみを驚くほど詳細に描写しています。"
       },
@@ -611,6 +712,7 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/isa/58.6-7?lang=jpn#p6",
         text: "6 わたしが選ぶところの断食は，悪のなわをほどき，くびきのひもを解き，しえたげられる者を放ち去らせ，すべてのくびきを折るなどの事ではないか。\n7 また飢えた者に，あなたのパンを分け与え，さすらえる貧しい者を，あなたの家に入れ，裸の者を見て，これに着せ，自分の骨肉に身を隠さないなどの事ではないか。",
         clozeWords: ["断食", "悪のなわをほどき", "パンを分け与え", "貧しい者"],
+        imagePrompt: `Kind, compassionate neighbors warmly sharing fresh bread, warm cloaks, and welcoming smiles with grateful travelers and families in a sunlit village courtyard, bathed in golden light representing Christlike charity and fasting. ${LDS_ART_STYLE_BASE}`,
         question: "断食を単なる「食事を抜くこと」ではなく、霊的な力を得て困っている人を助ける「愛の行い」にするにはどうすればよいでしょうか？",
         trivia: "主の教会では月に一度、2食分の食事を控えて祈り、その食事代以上の金額を「断食献金」として捧げることで、世界中の貧しい人々を直接助けています。"
       },
@@ -620,6 +722,7 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/isa/58.13-14?lang=jpn#p13",
         text: "13 もし安息日にあなたの足をとどめ，わが聖日にあなたの楽しみをなさず，安息日を喜びの日と呼び，主の聖日を尊ぶべき日と呼び，これを尊んで，おのれの道を行わず，おのれの楽しみを求めず，むなしい言葉を語らないならば，\n14 その時あなたは主によって喜びを得，わたしはあなたに地の高い所を乗り通らせ，あなたの父ヤコブの嗣業をもって，あなたを養う」。これは主の口から語られたものである。",
         clozeWords: ["安息日", "喜びの日", "主の聖日", "主によって喜びを得"],
+        imagePrompt: `A peaceful Sunday morning scene with families dressed in Sunday best walking joyfully together along a tree-lined path toward a warm sunlit meetinghouse and white temple, surrounded by golden light and Sabbath peace. ${LDS_ART_STYLE_BASE}`,
         question: "安息日を「やってはいけないことリスト」の日ではなく、主とつながる「喜びの日」にするために、どんな過ごし方をしたいですか？",
         trivia: "ラッセル・M・ネルソン大管長は、この聖句を引用しながら「安息日を喜びの日とする」ことが神への愛と信仰を表す強力なサインであると教えています。"
       },
@@ -629,6 +732,8 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/jer/1.4-5?lang=jpn#p4",
         text: "4 さて主の言葉がわたしに臨んで言った，\n5 「わたしはあなたをまだ母の胎に造らないさきに，あなたを知り，あなたがまだ生れないさきに，あなたを聖別し，あなたを立てて万国の預言者とした」。",
         clozeWords: ["母の胎", "あなたを知り", "聖別", "預言者"],
+        imagePosition: "center 30%",
+        imagePrompt: `Wide panoramic 21:9 luminous sacred painting of the mortal prophet Jeremiah kneeling on an ancient Judean hillside with his hand reverently over his heart, gazing upward into brilliant golden sunbeams streaming from heaven. Swirling streams of golden light open a celestial vision on the left showing Jeremiah's premortal spirit dressed in radiant white robes standing among noble spirit children in a starry heavenly realm before birth, receiving divine foreordination and revelation from God. Reverent Latter-day Saint sacred art style, no text, no watermarks.`,
         question: "エレミヤは自分が「まだ若くて話し方を知らない」と不安を感じましたが、主の約束によって力づけられました。あなたも神の召しや責任に不安を感じるとき、この聖句から何を学べますか？",
         trivia: "この聖句は、私たちがこの地上に生まれる前に天の御父のもとで霊として存在し、御父が私たち一人一人を個人として深く知っておられたことを証する重要な聖句です。"
       },
@@ -638,6 +743,7 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/ezek/37.15-17?lang=jpn#p15",
         text: "15 主の言葉がわたしに臨んで言った，\n16 「人の子よ，あなたは一本の木を取り，その上に『ユダと，これに伴うイスラエルの人々のために』と書きしるしなさい。また一本の木を取り，その上に『エフライムの木，すなわちヨセフと，これに伴うイスラエルのすべての家のために』と書きしるしなさい。\n17 そしてそれらを互につなぎ合せて，一つの木とし，あなたの手の中で一つとなるようにしなさい。",
         clozeWords: ["ユダ", "ヨセフ", "つなぎ合せ", "一つの木"],
+        imagePrompt: `Two ancient sacred scrolls and two bound volumes of scripture resting side by side on a sunlit wooden table beside olive branches, bathed in warm golden light symbolizing the Bible and the Book of Mormon united as one witness of Christ. ${LDS_ART_STYLE_BASE}`,
         question: "聖書（「ユダの木」）とモルモン書（「ヨセフの木」）の両方をあわせて学ぶことで、イエス・キリストについての理解や証はどのように深まりますか？",
         trivia: "古代、書物は木の棒に巻き付けて保管されていました。「ユダの木」は聖書、「ヨセフの木」はモルモン書を指し、両者が手の中で一つになってキリストを証することを預言しています。"
       },
@@ -647,6 +753,7 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/amos/3.7?lang=jpn#p7",
         text: "まことに主なる神はそのしもべである預言者にその隠れた事を示さないでは，何事をもなされない。",
         clozeWords: ["しもべ", "預言者", "隠れた事"],
+        imagePrompt: `A reverent, dignified prophet standing on an elevated overlook bathed in warm golden sunbeams breaking through morning clouds, looking out with love and wisdom over the people below as divine revelation illuminates the horizon. ${LDS_ART_STYLE_BASE}`,
         question: "生ける預言者が地上に召されていることは、天の御父が私たちを愛し、導いてくださっているどのような証拠と言えますか？",
         trivia: "神が地上にご自身の業を行われるときは、アダム、ノア、モーセ、そして現代の預言者に至るまで、常に「預言者を通して啓示を与える」という一貫したパターンを用いられます。"
       },
@@ -656,6 +763,8 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/mal/3.8-10?lang=jpn#p8",
         text: "8 人は神の物を盗むだろうか。しかし，あなたがたはわたしの物を盗んでいる。あなたがたはまた『どうしてわれわれはあなたの物を盗んでいるのか』と言う。それは十分の一と捧げ物とにおいてである。\n9 あなたがたはのろいをもってのろわれる。あなたがた国民はみな，わたしの物を盗んでいるからである。\n10 万軍の主は言われる，わたしの宮に食物のあるように，十分の一全部を倉に携えてきなさい。これをもってわたしを試み，わたしが天の窓を開いて，あふるる恵みを，あなたがたに注ぐか否かを見なさい。",
         clozeWords: ["十分の一", "倉に携えてきなさい", "天の窓を開いて", "あふるる恵み"],
+        imagePosition: "center 45%",
+        imagePrompt: `Wide panoramic 21:9 split-scene sacred illustration in warm golden sunlight: on the left side at the ancient temple storehouse, a smiling woman joyfully pours golden wheat grain from a woven basket into a stone storehouse basin before a welcoming priest, paying a full one-tenth tithe of the harvest. A glowing golden light beam bridges to the right side, where a happy family stands amidst abundant golden wheat fields and grazing sheep, looking up with gratitude as brilliant sunbeams pour down from open windows of heaven. Reverent Latter-day Saint sacred art style, no text, no watermarks.`,
         question: "什分の一の律法を忠実に守るとき、物質的な面だけでなく、どのような霊的な「天の窓からの恵み」が注がれると感じますか？",
         trivia: "聖文の中で、主御自身が「これをもってわたしを試みなさい」と祝福の約束を保証しておられるのは、この什分の一の律法だけです。"
       },
@@ -665,6 +774,7 @@
         url: "https://www.churchofjesuschrist.org/study/scriptures/ot/mal/4.5-6?lang=jpn#p5",
         text: "5 見よ，主の大いなる恐るべき日が来る前に，わたしは預言者エリヤをあなたがたにつかわす。\n6 彼は父の心をその子供たちに向けさせ，子供たちの心をその父に向けさせる。これはわたしが来て，のろいをもってこの国を撃つことのないようにするためである。",
         clozeWords: ["預言者エリヤ", "父の心", "子供たちの心", "向けさせる"],
+        imagePrompt: `Three generations of a loving family—grandparents, parents, and children—embracing joyfully in a sunlit garden with white lilies and a gleaming white Latter-day Saint temple with a golden spire in the background, bathed in warm divine golden hour light. ${LDS_ART_STYLE_BASE}`,
         question: "家族歴史の探求や神殿の儀式に携わることで、あなたの心が先祖や家族へと向けられたと感じた経験はありますか？",
         trivia: "この預言は1836年4月3日、カートランド神殿において預言者エリヤがジョセフ・スミスとオリバー・カウドリに現れ、家族を永遠に結び固める神権の鍵を授けたことで成就しました。"
       }
@@ -684,6 +794,11 @@
     let currentQuizTarget = null;
     let quizAnswered = false;
 
+    // 生成済みイメージのメモリキャッシュ（聖句ID -> data:image/... URL）
+    const generatedImageCache = new Map();
+    // 最新の画像生成リクエストID（高速ページ送り時の競合防止）
+    let activeImageRequestToken = 0;
+
     const gridEl = document.getElementById('scripture-grid');
     const progressTextEl = document.getElementById('progress-text');
     const progressBarEl = document.getElementById('progress-bar');
@@ -691,6 +806,7 @@
     const rankLabelEl = document.getElementById('rank-label');
 
     const modalEl = document.getElementById('scripture-modal');
+    const modalScrollContainer = document.getElementById('modal-scroll-container');
     const modalNumberEl = document.getElementById('modal-number');
     const modalRefEl = document.getElementById('modal-reference');
     const modalLinkEl = document.getElementById('modal-official-link');
@@ -701,6 +817,13 @@
     const modalMemoEl = document.getElementById('modal-memo');
     const memoStatusEl = document.getElementById('memo-status');
     const btnToggleMemorized = document.getElementById('btn-toggle-memorized');
+
+    // 画像セクション関連のDOM
+    const imageLoadingEl = document.getElementById('image-loading-state');
+    const imageErrorEl = document.getElementById('image-error-state');
+    const modalImageEl = document.getElementById('modal-scripture-image');
+    const btnRegenerateImage = document.getElementById('btn-regenerate-image');
+    const btnRetryImage = document.getElementById('btn-retry-image');
 
     function initTheme() {
       const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME);
@@ -877,6 +1000,123 @@
       }
     }
 
+    // 指数バックオフ付きフェッチ関数
+    async function fetchWithBackoff(url, options, maxRetries = 4) {
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const response = await fetch(url, options);
+          if (response.ok) {
+            return response;
+          }
+          if (response.status === 429 || response.status >= 500) {
+            if (attempt < maxRetries) {
+              await new Promise((r) => setTimeout(r, delay));
+              delay *= 2;
+              continue;
+            }
+          }
+          throw new Error(`HTTP error ${response.status}`);
+        } catch (err) {
+          if (attempt < maxRetries) {
+            await new Promise((r) => setTimeout(r, delay));
+            delay *= 2;
+            continue;
+          }
+          throw err;
+        }
+      }
+    }
+
+    // Gemini Image API (gemini-3.1-flash-image) を用いて21:9ワイドパノラマ聖句イメージを生成
+    async function generateScriptureImage(scripture, forceRegenerate = false) {
+      const requestToken = ++activeImageRequestToken;
+
+      // 全ページ統一の21:9フレーム内での最適な構図位置を適用
+      modalImageEl.style.objectPosition = scripture.imagePosition || "center center";
+
+      // キャッシュ確認（再生成ボタン押下時以外）
+      if (!forceRegenerate && generatedImageCache.has(scripture.id)) {
+        const cachedUrl = generatedImageCache.get(scripture.id);
+        imageLoadingEl.classList.add('hidden');
+        imageErrorEl.classList.add('hidden');
+        modalImageEl.alt = `${scripture.reference} のイメージ画像`;
+        modalImageEl.src = cachedUrl;
+        modalImageEl.classList.remove('opacity-0');
+        modalImageEl.classList.add('opacity-100');
+        btnRegenerateImage.classList.remove('hidden');
+        return;
+      }
+
+      // ローディングUIへ切り替え
+      modalImageEl.classList.remove('opacity-100');
+      modalImageEl.classList.add('opacity-0');
+      btnRegenerateImage.classList.add('hidden');
+      imageErrorEl.classList.add('hidden');
+      imageLoadingEl.classList.remove('hidden');
+
+      const apiKey = "";
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${apiKey}`;
+
+      const variationSuffix = forceRegenerate
+        ? ` Artistic variation seed ${Date.now() % 10000}, subtle variation in lighting while preserving the exact core scene.`
+        : "";
+
+      const payload = {
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: scripture.imagePrompt + variationSuffix }]
+          }
+        ],
+        generationConfig: {
+          responseModalities: ["IMAGE"],
+          imageConfig: {
+            aspectRatio: "21:9"
+          }
+        }
+      };
+
+      try {
+        const response = await fetchWithBackoff(apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        const result = await response.json();
+
+        // 別の聖句へ切り替わっていたら描画をスキップ
+        if (requestToken !== activeImageRequestToken) return;
+
+        const part = result?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData);
+        if (!part || !part.inlineData?.data) {
+          throw new Error("Image data not returned");
+        }
+
+        const mimeType = part.inlineData.mimeType || "image/png";
+        const imageUrl = `data:${mimeType};base64,${part.inlineData.data}`;
+
+        // メモリキャッシュに保存
+        generatedImageCache.set(scripture.id, imageUrl);
+
+        // フェードイン表示
+        modalImageEl.onload = () => {
+          if (requestToken !== activeImageRequestToken) return;
+          imageLoadingEl.classList.add('hidden');
+          modalImageEl.classList.remove('opacity-0');
+          modalImageEl.classList.add('opacity-100');
+          btnRegenerateImage.classList.remove('hidden');
+        };
+        modalImageEl.alt = `${scripture.reference} のイメージ画像`;
+        modalImageEl.src = imageUrl;
+      } catch (error) {
+        if (requestToken !== activeImageRequestToken) return;
+        imageLoadingEl.classList.add('hidden');
+        imageErrorEl.classList.remove('hidden');
+      }
+    }
+
     function openScriptureModal(scriptureId) {
       const idx = SCRIPTURES.findIndex(s => s.id === scriptureId);
       if (idx === -1) return;
@@ -897,6 +1137,13 @@
       modalEl.classList.remove('hidden');
       modalEl.classList.add('flex');
       document.body.style.overflow = 'hidden';
+
+      if (modalScrollContainer) {
+        modalScrollContainer.scrollTop = 0;
+      }
+
+      // 聖句イメージ画像の読み込み・生成を開始
+      generateScriptureImage(scripture, false);
     }
 
     function closeScriptureModal() {
@@ -904,6 +1151,17 @@
       modalEl.classList.remove('flex');
       document.body.style.overflow = '';
     }
+
+    // 再生成・再試行ボタンのイベント
+    btnRegenerateImage.addEventListener('click', () => {
+      const scripture = SCRIPTURES[currentScriptureIndex];
+      generateScriptureImage(scripture, true);
+    });
+
+    btnRetryImage.addEventListener('click', () => {
+      const scripture = SCRIPTURES[currentScriptureIndex];
+      generateScriptureImage(scripture, true);
+    });
 
     btnToggleMemorized.addEventListener('click', () => {
       const scripture = SCRIPTURES[currentScriptureIndex];
